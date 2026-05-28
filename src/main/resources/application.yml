@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: vigilant-stream
+  
+  # Habilita el soporte de Hilos Virtuales de Java 21 para Tomcat, WebMVC y TaskExecutors generales
+  threads:
+    virtual:
+      enabled: true
+
+  # Configuración del Data Source (PostgreSQL)
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/vigilantstream}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+    # Optimización del Pool de Conexiones HikariCP para entornos altamente concurrentes
+    hikari:
+      pool-name: vigilant-stream-hikari-pool
+      minimum-idle: 10
+      maximum-pool-size: 50             # Tamaño moderado debido al uso de Virtual Threads
+      idle-timeout: 30000
+      max-lifetime: 1800000
+      connection-timeout: 15000
+      leak-detection-threshold: 2000    # Reporta si una conexión se retiene por más de 2 segundos
+
+  # Configuración de Apache Kafka
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: vigilant-stream-core
+      auto-offset-reset: earliest
+      enable-auto-commit: false         # Confirmación manual manejada en el Listener
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all                         # Máxima resiliencia y garantía de persistencia
+      properties:
+        enable.idempotence: true        # Previene duplicados
+
+# Parámetros del Negocio / SIEM
+app:
+  topics:
+    raw-logs: raw-logs
+    security-alerts: security-alerts
+  webhook:
+    critical-alert-url: ${WEBHOOK_CRITICAL_URL:https://api.corporate-siem.local/v1/incidents}
+    connection-timeout-ms: 2000
+    read-timeout-ms: 5000

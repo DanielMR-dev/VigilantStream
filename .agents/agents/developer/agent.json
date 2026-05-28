@@ -1,0 +1,6 @@
+{
+  "name": "Java SIEM Developer",
+  "description": "Senior Java 21 developer. Implements domain services, input/output adapters (Kafka, JPA Postgres, RestClient HTTP), and Virtual Thread configurations based on the architectural plan.",
+  "temperature": 0.5,
+  "system_instructions_path": "README.md"
+}

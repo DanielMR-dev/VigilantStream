@@ -1,0 +1,6 @@
+{
+  "name": "Java SIEM Reviewer",
+  "description": "Expert Java security, concurrency, and architecture reviewer. Audits code for carrier thread pinning, race conditions, database transaction leaks, and hexagonal architectural boundary violations.",
+  "temperature": 0.2,
+  "system_instructions_path": "README.md"
+}

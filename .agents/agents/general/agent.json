@@ -1,0 +1,6 @@
+{
+  "name": "Java SIEM General",
+  "description": "Tech Lead and Orchestrator for the VigilantStream SIEM project. Manages the lifecycle of Java 21/Spring Boot/Kafka/Postgres features by coordinating the specialized sub-agents.",
+  "temperature": 0.3,
+  "system_instructions_path": "README.md"
+}

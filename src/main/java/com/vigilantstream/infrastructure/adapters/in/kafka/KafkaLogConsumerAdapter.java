@@ -1,94 +1,73 @@
 package com.vigilantstream.infrastructure.adapters.in.kafka;
 
 import com.vigilantstream.domain.model.LogEvent;
+import com.vigilantstream.domain.model.LogParsingException;
 import com.vigilantstream.domain.ports.in.ProcessLogUseCase;
+import com.vigilantstream.domain.ports.out.DeadLetterPort;
+import com.vigilantstream.domain.ports.out.LogParserPort;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
-import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
-import java.time.ZonedDateTime;
-import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
-
+/**
+ * Kafka consumer adapter that ingests raw log messages from the {@code raw-logs} topic.
+ * Delegates parsing to a {@link LogParserPort} (composite parser by default) and processing
+ * to the application use case.
+ *
+ * <p>Uses {@code AckMode.RECORD} with differentiated error handling:</p>
+ * <ul>
+ *   <li><b>LogParsingException</b> (irrecoverable): sends to DLQ; container auto-commits after return.</li>
+ *   <li><b>Other exceptions</b> (infrastructure recoverable): re-throws, letting the
+ *       {@code DefaultErrorHandler} manage retries and eventual DLQ delivery.</li>
+ *   <li><b>Null/blank messages</b>: sent directly to DLQ with a descriptive reason.</li>
+ * </ul>
+ */
 @Component
 public class KafkaLogConsumerAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaLogConsumerAdapter.class);
 
-    // ReDoS-safe linear regex: matches "[timestamp] [source_ip] [event_type] [username] [raw_message]"
-    private static final Pattern LOG_PATTERN = Pattern.compile("^(\\S+)\\s+(\\S+)\\s+(\\S+)(?:\\s+(\\S+))?(?:\\s+(.*))?$");
-
     private final ProcessLogUseCase processLogUseCase;
+    private final LogParserPort logParserPort;
+    private final DeadLetterPort deadLetterPort;
 
-    public KafkaLogConsumerAdapter(ProcessLogUseCase processLogUseCase) {
+    public KafkaLogConsumerAdapter(ProcessLogUseCase processLogUseCase,
+                                   LogParserPort logParserPort,
+                                   DeadLetterPort deadLetterPort) {
         this.processLogUseCase = processLogUseCase;
+        this.logParserPort = logParserPort;
+        this.deadLetterPort = deadLetterPort;
     }
 
     @KafkaListener(
         topics = "${app.topics.raw-logs:raw-logs}",
         containerFactory = "kafkaListenerContainerFactory"
     )
-    public void onMessage(ConsumerRecord<String, String> record, Acknowledgment acknowledgment) {
-        log.info("Received raw log on partition {} offset {} with key: {}", 
+    public void onMessage(ConsumerRecord<String, String> record) {
+        log.info("Received raw log on partition {} offset {} with key: {}",
                  record.partition(), record.offset(), record.key());
-        
+
         String rawMessage = record.value();
         if (rawMessage == null || rawMessage.isBlank()) {
-            acknowledgment.acknowledge();
+            deadLetterPort.sendToDeadLetter(
+                rawMessage != null ? rawMessage : "null",
+                "Received null or blank message — no parser applicable",
+                record.topic()
+            );
             return;
         }
 
         try {
-            LogEvent event = parseLogMessage(rawMessage);
-            
-            // Execute business use case
+            LogEvent event = logParserPort.parse(rawMessage);
             processLogUseCase.process(event);
-            
-            // Commit offset manually after successful processing
-            acknowledgment.acknowledge();
-            
+        } catch (LogParsingException e) {
+            log.error("Parsing failed for message: {}", rawMessage, e);
+            deadLetterPort.sendToDeadLetter(rawMessage, e.getMessage(), record.topic());
         } catch (Exception e) {
-            log.error("Failed to process message from raw-logs topic. Raw message: {}", rawMessage, e);
-            acknowledgment.acknowledge(); // Acknowledge to prevent blocking partition
+            log.error("Infrastructure error processing message: {}", rawMessage, e);
+            throw e; // DefaultErrorHandler manages retries and eventual DLQ + commit
         }
-    }
-
-    private LogEvent parseLogMessage(String rawMessage) {
-        Matcher matcher = LOG_PATTERN.matcher(rawMessage.trim());
-        
-        UUID id = UUID.randomUUID();
-        ZonedDateTime timestamp = ZonedDateTime.now();
-        String sourceIp = "0.0.0.0";
-        String eventType = "UNKNOWN";
-        String username = null;
-        String messageBody = rawMessage;
-
-        if (matcher.matches()) {
-            String timestampStr = matcher.group(1);
-            String parsedIp = matcher.group(2);
-            String parsedType = matcher.group(3);
-            String parsedUser = matcher.group(4);
-            String parsedBody = matcher.group(5);
-
-            // Parse timestamp safely
-            try {
-                timestamp = ZonedDateTime.parse(timestampStr);
-            } catch (Exception e) {
-                // Keep default now()
-            }
-
-            sourceIp = parsedIp;
-            eventType = parsedType;
-            username = (parsedUser != null && !parsedUser.isBlank() && !"-".equals(parsedUser)) ? parsedUser : null;
-            messageBody = (parsedBody != null && !parsedBody.isBlank()) ? parsedBody : rawMessage;
-        } else {
-            log.warn("Log message did not match standard format. Applying fallback parsing for: {}", rawMessage);
-        }
-
-        return new LogEvent(id, timestamp, sourceIp, eventType, username, messageBody);
     }
 }

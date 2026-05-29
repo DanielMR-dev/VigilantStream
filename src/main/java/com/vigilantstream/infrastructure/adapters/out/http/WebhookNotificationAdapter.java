@@ -10,6 +10,12 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+/**
+ * HTTP adapter that dispatches critical security alerts to an external webhook endpoint.
+ *
+ * <p>Converts domain enum fields ({@code LogSeverity}, {@code AlertStatus}) to their
+ * String representations via {@code .name()} before constructing the DTO payload.</p>
+ */
 @Component
 public class WebhookNotificationAdapter implements NotificationPort {
 
@@ -42,11 +48,11 @@ public class WebhookNotificationAdapter implements NotificationPort {
         CriticalAlertNotificationDTO payload = new CriticalAlertNotificationDTO(
             alert.id(),
             alert.ruleName(),
-            alert.severity(),
+            alert.severity().name(),
             alert.targetIp(),
             alert.description(),
             alert.createdAt(),
-            alert.status(),
+            alert.status().name(),
             System.getProperty("os.name") + " / " + System.getProperty("user.name")
         );
 

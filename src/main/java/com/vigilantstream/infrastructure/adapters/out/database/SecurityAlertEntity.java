@@ -1,5 +1,7 @@
 package com.vigilantstream.infrastructure.adapters.out.database;
 
+import com.vigilantstream.domain.model.AlertStatus;
+import com.vigilantstream.domain.model.LogSeverity;
 import com.vigilantstream.domain.model.SecurityAlert;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -9,6 +11,10 @@ import jakarta.persistence.Table;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 
+/**
+ * JPA entity for persisting {@link SecurityAlert} domain objects.
+ * Maps domain enums {@link LogSeverity} and {@link AlertStatus} to/from plain String columns.
+ */
 @Entity
 @Table(name = "alerts")
 public class SecurityAlertEntity {
@@ -46,27 +52,35 @@ public class SecurityAlertEntity {
         this.status = status;
     }
 
+    /**
+     * Converts a domain {@link SecurityAlert} into a JPA entity.
+     * Enums are serialized via {@code .name()}.
+     */
     public static SecurityAlertEntity fromDomain(SecurityAlert alert) {
         return new SecurityAlertEntity(
             alert.id(),
             alert.ruleName(),
-            alert.severity(),
+            alert.severity().name(),
             alert.targetIp(),
             alert.description(),
             alert.createdAt(),
-            alert.status()
+            alert.status().name()
         );
     }
 
+    /**
+     * Converts this JPA entity back into a domain {@link SecurityAlert}.
+     * String columns are deserialized via {@code valueOf()}.
+     */
     public SecurityAlert toDomain() {
         return new SecurityAlert(
             this.id,
             this.ruleName,
-            this.severity,
+            LogSeverity.valueOf(this.severity),
             this.targetIp,
             this.description,
             this.createdAt,
-            this.status
+            AlertStatus.valueOf(this.status)
         );
     }
 

@@ -1,6 +1,7 @@
 package com.vigilantstream.infrastructure.adapters.out.database;
 
 import com.vigilantstream.domain.model.LogEvent;
+import com.vigilantstream.domain.model.LogEventType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -9,6 +10,10 @@ import jakarta.persistence.Table;
 import java.time.ZonedDateTime;
 import java.util.UUID;
 
+/**
+ * JPA entity for persisting {@link LogEvent} domain objects.
+ * Maps the domain {@link LogEventType} enum to/from a plain String column.
+ */
 @Entity
 @Table(name = "events")
 public class LogEventEntity {
@@ -42,23 +47,31 @@ public class LogEventEntity {
         this.rawMessage = rawMessage;
     }
 
+    /**
+     * Converts a domain {@link LogEvent} into a JPA entity.
+     * The enum {@code LogEventType} is serialized via {@code .name()}.
+     */
     public static LogEventEntity fromDomain(LogEvent domain) {
         return new LogEventEntity(
             domain.id(),
             domain.timestamp(),
             domain.sourceIp(),
-            domain.eventType(),
+            domain.eventType().name(),
             domain.username(),
             domain.rawMessage()
         );
     }
 
+    /**
+     * Converts this JPA entity back into a domain {@link LogEvent}.
+     * The String column is deserialized via {@link LogEventType#fromString(String)}.
+     */
     public LogEvent toDomain() {
         return new LogEvent(
             this.id,
             this.timestamp,
             this.sourceIp,
-            this.eventType,
+            LogEventType.fromString(this.eventType),
             this.username,
             this.rawMessage
         );

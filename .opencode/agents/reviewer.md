@@ -1,6 +1,8 @@
 ---
 name: Java SIEM Reviewer
 description: Expert Java security, concurrency, and architecture reviewer. Audits code for carrier thread pinning, race conditions, database transaction leaks, and hexagonal architectural boundary violations.
+mode: subagent
+model: opencode-go/kimi-k2.6
 temperature: 0.2
 ---
 

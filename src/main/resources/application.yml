@@ -44,7 +44,14 @@ app:
   topics:
     raw-logs: raw-logs
     security-alerts: security-alerts
+    dead-letter: raw-logs-dlq
   webhook:
     critical-alert-url: ${WEBHOOK_CRITICAL_URL:https://api.corporate-siem.local/v1/incidents}
     connection-timeout-ms: 2000
     read-timeout-ms: 5000
+  security:
+    api-username: ${API_USERNAME:admin}
+    api-password: ${API_PASSWORD:changeme}
+    # IMPORTANT: Override API_USERNAME and API_PASSWORD via environment variables in production.
+    # Default values are provided for local development only.
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}

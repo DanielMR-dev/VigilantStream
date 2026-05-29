@@ -1,25 +1,31 @@
 package com.vigilantstream.domain.model;
 
-import java.time.Instant;
-import java.util.Map;
+import java.time.ZonedDateTime;
 import java.util.UUID;
 
 public record LogEvent(
     UUID id,
-    Instant timestamp,
-    String source,
-    String logType,
-    LogSeverity severity,
-    Map<String, Object> payload,
-    Map<String, String> metadata
+    ZonedDateTime timestamp,
+    String sourceIp,
+    String eventType,
+    String username,
+    String rawMessage
 ) {
     public LogEvent {
-        if (id == null) id = UUID.randomUUID();
-        if (timestamp == null) timestamp = Instant.now();
-        if (source == null || source.isBlank()) throw new IllegalArgumentException("Source cannot be empty");
-        if (logType == null || logType.isBlank()) throw new IllegalArgumentException("LogType cannot be empty");
-        if (severity == null) severity = LogSeverity.INFO;
-        payload = payload != null ? Map.copyOf(payload) : Map.of();
-        metadata = metadata != null ? Map.copyOf(metadata) : Map.of();
+        if (id == null) {
+            id = UUID.randomUUID();
+        }
+        if (timestamp == null) {
+            timestamp = ZonedDateTime.now();
+        }
+        if (sourceIp == null || sourceIp.isBlank()) {
+            throw new IllegalArgumentException("sourceIp cannot be empty");
+        }
+        if (eventType == null || eventType.isBlank()) {
+            throw new IllegalArgumentException("eventType cannot be empty");
+        }
+        if (rawMessage == null) {
+            rawMessage = "";
+        }
     }
 }

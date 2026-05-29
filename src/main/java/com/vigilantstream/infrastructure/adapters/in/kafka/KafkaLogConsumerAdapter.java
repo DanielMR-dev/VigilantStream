@@ -1,9 +1,6 @@
 package com.vigilantstream.infrastructure.adapters.in.kafka;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.vigilantstream.domain.model.LogEvent;
-import com.vigilantstream.domain.model.LogSeverity;
 import com.vigilantstream.domain.ports.in.ProcessLogUseCase;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.slf4j.Logger;
@@ -12,20 +9,23 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.util.Map;
+import java.time.ZonedDateTime;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 public class KafkaLogConsumerAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(KafkaLogConsumerAdapter.class);
-    private final ProcessLogUseCase processLogUseCase;
-    private final ObjectMapper objectMapper;
 
-    public KafkaLogConsumerAdapter(ProcessLogUseCase processLogUseCase, ObjectMapper objectMapper) {
+    // ReDoS-safe linear regex: matches "[timestamp] [source_ip] [event_type] [username] [raw_message]"
+    private static final Pattern LOG_PATTERN = Pattern.compile("^(\\S+)\\s+(\\S+)\\s+(\\S+)(?:\\s+(\\S+))?(?:\\s+(.*))?$");
+
+    private final ProcessLogUseCase processLogUseCase;
+
+    public KafkaLogConsumerAdapter(ProcessLogUseCase processLogUseCase) {
         this.processLogUseCase = processLogUseCase;
-        this.objectMapper = objectMapper;
     }
 
     @KafkaListener(
@@ -36,12 +36,14 @@ public class KafkaLogConsumerAdapter {
         log.info("Received raw log on partition {} offset {} with key: {}", 
                  record.partition(), record.offset(), record.key());
         
+        String rawMessage = record.value();
+        if (rawMessage == null || rawMessage.isBlank()) {
+            acknowledgment.acknowledge();
+            return;
+        }
+
         try {
-            // Parse JSON payload
-            Map<String, Object> rawMap = objectMapper.readValue(record.value(), new TypeReference<>() {});
-            
-            // Map JSON attributes to LogEvent record (normalization)
-            LogEvent event = mapToLogEvent(rawMap);
+            LogEvent event = parseLogMessage(rawMessage);
             
             // Execute business use case
             processLogUseCase.process(event);
@@ -50,43 +52,43 @@ public class KafkaLogConsumerAdapter {
             acknowledgment.acknowledge();
             
         } catch (Exception e) {
-            log.error("Failed to process message from raw-logs topic. Raw message: {}", record.value(), e);
-            // In a production system, we would publish to a Dead Letter Queue (DLQ) here 
-            // or perform structured error recovery before committing/rejecting.
-            acknowledgment.acknowledge(); // Acknowledge to prevent blocking the partition loop
+            log.error("Failed to process message from raw-logs topic. Raw message: {}", rawMessage, e);
+            acknowledgment.acknowledge(); // Acknowledge to prevent blocking partition
         }
     }
 
-    @SuppressWarnings("unchecked")
-    private LogEvent mapToLogEvent(Map<String, Object> rawMap) {
-        UUID id = rawMap.containsKey("id") 
-            ? UUID.fromString(rawMap.get("id").toString()) 
-            : UUID.randomUUID();
-            
-        Instant timestamp = rawMap.containsKey("timestamp") 
-            ? Instant.parse(rawMap.get("timestamp").toString()) 
-            : Instant.now();
-            
-        String source = rawMap.getOrDefault("source", "UNKNOWN_SOURCE").toString();
-        String logType = rawMap.getOrDefault("logType", "GENERIC").toString();
+    private LogEvent parseLogMessage(String rawMessage) {
+        Matcher matcher = LOG_PATTERN.matcher(rawMessage.trim());
         
-        LogSeverity severity = LogSeverity.INFO;
-        if (rawMap.containsKey("severity")) {
-            try {
-                severity = LogSeverity.valueOf(rawMap.get("severity").toString().toUpperCase());
-            } catch (IllegalArgumentException e) {
-                // Default to INFO on invalid severity string
-            }
-        }
-        
-        Map<String, Object> payload = rawMap.containsKey("payload") && rawMap.get("payload") instanceof Map
-            ? (Map<String, Object>) rawMap.get("payload")
-            : rawMap; // Use whole map if no nested payload field is present
-            
-        Map<String, String> metadata = rawMap.containsKey("metadata") && rawMap.get("metadata") instanceof Map
-            ? (Map<String, String>) rawMap.get("metadata")
-            : Map.of();
+        UUID id = UUID.randomUUID();
+        ZonedDateTime timestamp = ZonedDateTime.now();
+        String sourceIp = "0.0.0.0";
+        String eventType = "UNKNOWN";
+        String username = null;
+        String messageBody = rawMessage;
 
-        return new LogEvent(id, timestamp, source, logType, severity, payload, metadata);
+        if (matcher.matches()) {
+            String timestampStr = matcher.group(1);
+            String parsedIp = matcher.group(2);
+            String parsedType = matcher.group(3);
+            String parsedUser = matcher.group(4);
+            String parsedBody = matcher.group(5);
+
+            // Parse timestamp safely
+            try {
+                timestamp = ZonedDateTime.parse(timestampStr);
+            } catch (Exception e) {
+                // Keep default now()
+            }
+
+            sourceIp = parsedIp;
+            eventType = parsedType;
+            username = (parsedUser != null && !parsedUser.isBlank() && !"-".equals(parsedUser)) ? parsedUser : null;
+            messageBody = (parsedBody != null && !parsedBody.isBlank()) ? parsedBody : rawMessage;
+        } else {
+            log.warn("Log message did not match standard format. Applying fallback parsing for: {}", rawMessage);
+        }
+
+        return new LogEvent(id, timestamp, sourceIp, eventType, username, messageBody);
     }
 }

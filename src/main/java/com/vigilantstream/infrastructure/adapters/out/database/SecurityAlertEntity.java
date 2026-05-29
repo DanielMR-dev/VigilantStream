@@ -1,65 +1,59 @@
 package com.vigilantstream.infrastructure.adapters.out.database;
 
-import com.vigilantstream.domain.model.AlertStatus;
-import com.vigilantstream.domain.model.LogSeverity;
 import com.vigilantstream.domain.model.SecurityAlert;
-import jakarta.persistence.*;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
-import java.time.Instant;
+import java.time.ZonedDateTime;
 import java.util.UUID;
 
 @Entity
-@Table(name = "security_alerts")
+@Table(name = "alerts")
 public class SecurityAlertEntity {
 
     @Id
     private UUID id;
 
-    @Column(name = "log_event_id", nullable = false)
-    private UUID logEventId;
-
-    @Column(nullable = false)
-    private Instant timestamp;
-
-    @Column(name = "rule_id", nullable = false)
-    private String ruleId;
-
-    @Column(name = "rule_name", nullable = false)
+    @Column(name = "rule_name", nullable = false, length = 100)
     private String ruleName;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private LogSeverity severity;
+    @Column(nullable = false, length = 20)
+    private String severity;
 
-    @Column(columnDefinition = "TEXT")
+    @Column(name = "target_ip", nullable = false, length = 45)
+    private String targetIp;
+
+    @Column(nullable = false, columnDefinition = "TEXT")
     private String description;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private AlertStatus status;
+    @Column(name = "created_at", nullable = false)
+    private ZonedDateTime createdAt;
+
+    @Column(nullable = false, length = 20)
+    private String status;
 
     public SecurityAlertEntity() {}
 
-    public SecurityAlertEntity(UUID id, UUID logEventId, Instant timestamp, String ruleId, String ruleName, LogSeverity severity, String description, AlertStatus status) {
+    public SecurityAlertEntity(UUID id, String ruleName, String severity, String targetIp, String description, ZonedDateTime createdAt, String status) {
         this.id = id;
-        this.logEventId = logEventId;
-        this.timestamp = timestamp;
-        this.ruleId = ruleId;
         this.ruleName = ruleName;
         this.severity = severity;
+        this.targetIp = targetIp;
         this.description = description;
+        this.createdAt = createdAt;
         this.status = status;
     }
 
     public static SecurityAlertEntity fromDomain(SecurityAlert alert) {
         return new SecurityAlertEntity(
             alert.id(),
-            alert.logEventId(),
-            alert.timestamp(),
-            alert.ruleId(),
             alert.ruleName(),
             alert.severity(),
+            alert.targetIp(),
             alert.description(),
+            alert.createdAt(),
             alert.status()
         );
     }
@@ -67,31 +61,34 @@ public class SecurityAlertEntity {
     public SecurityAlert toDomain() {
         return new SecurityAlert(
             this.id,
-            this.logEventId,
-            this.timestamp,
-            this.ruleId,
             this.ruleName,
             this.severity,
+            this.targetIp,
             this.description,
+            this.createdAt,
             this.status
         );
     }
 
-    // Getters and Setters (Standard JPA requirement)
+    // Getters and Setters
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
-    public UUID getLogEventId() { return logEventId; }
-    public void setLogEventId(UUID logEventId) { this.logEventId = logEventId; }
-    public Instant getTimestamp() { return timestamp; }
-    public void setTimestamp(Instant timestamp) { this.timestamp = timestamp; }
-    public String getRuleId() { return ruleId; }
-    public void setRuleId(String ruleId) { this.ruleId = ruleId; }
+
     public String getRuleName() { return ruleName; }
     public void setRuleName(String ruleName) { this.ruleName = ruleName; }
-    public LogSeverity getSeverity() { return severity; }
-    public void setSeverity(LogSeverity severity) { this.severity = severity; }
+
+    public String getSeverity() { return severity; }
+    public void setSeverity(String severity) { this.severity = severity; }
+
+    public String getTargetIp() { return targetIp; }
+    public void setTargetIp(String targetIp) { this.targetIp = targetIp; }
+
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
-    public AlertStatus getStatus() { return status; }
-    public void setStatus(AlertStatus status) { this.status = status; }
+
+    public ZonedDateTime getCreatedAt() { return createdAt; }
+    public void setCreatedAt(ZonedDateTime createdAt) { this.createdAt = createdAt; }
+
+    public String getStatus() { return status; }
+    public void setStatus(String status) { this.status = status; }
 }

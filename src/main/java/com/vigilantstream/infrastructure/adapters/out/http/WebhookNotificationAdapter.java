@@ -41,11 +41,12 @@ public class WebhookNotificationAdapter implements NotificationPort {
         
         CriticalAlertNotificationDTO payload = new CriticalAlertNotificationDTO(
             alert.id(),
-            alert.logEventId(),
-            alert.timestamp(),
             alert.ruleName(),
             alert.severity(),
+            alert.targetIp(),
             alert.description(),
+            alert.createdAt(),
+            alert.status(),
             System.getProperty("os.name") + " / " + System.getProperty("user.name")
         );
 

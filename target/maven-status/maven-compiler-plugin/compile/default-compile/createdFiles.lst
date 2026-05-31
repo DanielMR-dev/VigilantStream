@@ -1,6 +1,7 @@
 com/vigilantstream/domain/ports/out/EventPublisherPort.class
 com/vigilantstream/domain/service/CorrelationEngine.class
 com/vigilantstream/infrastructure/adapters/out/database/SecurityAlertEntity.class
+com/vigilantstream/domain/service/CorrelationEngine$1.class
 com/vigilantstream/domain/model/LogEvent.class
 com/vigilantstream/domain/ports/out/EventRepositoryPort.class
 com/vigilantstream/infrastructure/adapters/out/database/PostgresEventRepositoryAdapter.class
